@@ -74,6 +74,7 @@ have run against the `main` it lands on: two pull requests can each pass against
 | `Every way the core is broken fails a test` | `ci.yml` |
 | `The Workshop item is laid out as the game asks` | `ci.yml` |
 | `The version and the licence agree wherever they are written` | `ci.yml` |
+| `A release's zip packs the same each time` | `ci.yml` |
 | `Every workflow and each action it runs are in actions.lock` | `ci.yml` |
 | `Title is a Conventional Commit` | `commit-convention.yml` |
 

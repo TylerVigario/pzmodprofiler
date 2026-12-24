@@ -11,6 +11,7 @@
     mutations   each way tests/mutate_core.py breaks the core fails a scenario
     item        the Workshop item is laid out as the game's uploader asks
     agrees      the version and the licence say the same wherever they are written
+    zip         a release's zip, packed from the last commit, comes out the same each time
 
 Each is a job in .github/workflows/ci.yml, which runs it by its name here, and the pre-push
 hook runs them all. CI runs them on Lua 5.1, whose language the game's own engine, Kahlua,
@@ -29,10 +30,15 @@ import shutil
 import struct
 import subprocess
 import sys
+import tempfile
+import zipfile
 
 import mutate_core
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools/release"))
+import pack  # noqa: E402  (it is found only once its folder is on the path)
+
 MODS = ROOT / "Contents/mods"
 MOD = MODS / "ModProfiler"
 MOD_INFO = MOD / "42/mod.info"
@@ -115,10 +121,10 @@ def item():
 
 def agrees():
     problems = []
-    listed = keys(MOD_INFO).get("modversion")
-    core = re.search(r'local MP = \{ version = "([^"]*)" \}', mutate_core.CORE.read_text(encoding="utf-8"))
-    if core is None or core[1] != listed:
-        problems.append(f"mod.info says version {listed}, and the core {core and core[1]}")
+    try:
+        print(f"version {pack.recorded({path: (ROOT / path).read_bytes() for path in pack.VERSIONS})}")
+    except ValueError as wrong:
+        problems.append(str(wrong))
 
     # The mod's folder is all a Workshop subscriber gets, so the licence goes in it too.
     texts = [p.read_text(encoding="utf-8") for p in (ROOT / "LICENSE", MOD / "LICENSE")]
@@ -127,15 +133,44 @@ def agrees():
     for path in (ROOT / "README.md", ROOT / "workshop.txt", MOD_INFO):
         if LICENCE not in path.read_text(encoding="utf-8"):
             problems.append(f"{path.relative_to(ROOT).as_posix()} does not say {LICENCE}")
-    for path in sorted([*MOD.rglob("*.lua"), *ROOT.glob("tests/*.lua"), *ROOT.glob("tests/*.py")]):
+    for path in sorted([*MOD.rglob("*.lua"), *ROOT.glob("tests/*.lua"), *ROOT.glob("tests/*.py"),
+                        *ROOT.glob("tools/**/*.py")]):
         head = "".join(path.read_text(encoding="utf-8").splitlines(keepends=True)[:2])
         if f"SPDX-License-Identifier: {LICENCE}\n" not in head or "Copyright (C)" not in head:
             problems.append(f"{path.relative_to(ROOT).as_posix()} does not start with its licence and copyright")
     return problems
 
 
+def release_zip():
+    problems = []
+    files = pack.item()
+    version = "99.0.0"  # one no commit records, so a file the version is not written in shows
+    with tempfile.TemporaryDirectory() as tmp:
+        first, again = (pack.pack(files, version, pathlib.Path(tmp, name)) for name in ("first", "again"))
+        if first.read_bytes() != again.read_bytes():
+            problems.append("packed twice from one commit, the zip differs")
+        with zipfile.ZipFile(first) as z:
+            held = {name: z.read(name) for name in z.namelist()}
+    print(f"{len(held)} files, {sum(map(len, held.values()))} bytes")
+
+    held = {name.removeprefix("ModProfiler/"): data for name, data in held.items()}
+    if held.keys() != files.keys():
+        return [*problems, "the zip is not the commit's files in one folder, ModProfiler: "
+                           + ", ".join(sorted(held.keys() ^ files.keys()))]
+    # A release's tag names the packed commit with the version written in it. Packed again from
+    # there, the zip must be the one released: so nothing but the version may have changed.
+    try:
+        if pack.recorded(held) != version:
+            problems.append(f"the zip packed at {version} says it is {pack.recorded(held)}")
+        if pack.at(held, pack.recorded(files)) != files:
+            problems.append("the zip changes more of the commit than its version")
+    except ValueError as wrong:
+        problems.append(f"in the zip packed at {version}, {wrong}")
+    return problems
+
+
 CHECKS = {"compiles": (compiles, LUAC), "scenarios": (scenarios, LUA), "mutations": (mutations, LUA),
-          "item": (item, None), "agrees": (agrees, None)}
+          "item": (item, None), "agrees": (agrees, None), "zip": (release_zip, "git")}
 
 
 def switch_on_hooks():

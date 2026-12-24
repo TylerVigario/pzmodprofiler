@@ -2,7 +2,8 @@ name: CodeQL
 
 # Static analysis of the Python and of the workflows, with the extended security queries.
 #
-#   python    the checks in tests/, which CI and a contributor's git hooks run.
+#   python    the checks in tests/, which CI and a contributor's git hooks run, and the script
+#             in tools/ that packs a release's zip.
 #   actions   the workflows, which run holding this repository's token. The live case is
 #             commit-convention.yml, which reads a pull request's title, whatever its author
 #             typed, and must only ever hand it to a shell through env.
