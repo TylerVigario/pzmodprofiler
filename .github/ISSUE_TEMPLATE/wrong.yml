@@ -1,0 +1,58 @@
+name: Something is wrong
+description: A figure that cannot be right, a mod blamed for another's time, a panel that does not fit, an error, or a mod that breaks with it on.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If an error's stack trace names Mod Profiler, look first at the frame beside it: its
+        wrapper is in the trace of every handler that fails, whoever's handler it is. A flaw
+        that could be used against someone who runs the mod is not reported here: see the
+        [security policy](https://github.com/TylerVigario/pzmodprofiler/security/policy).
+  - type: input
+    id: version
+    attributes:
+      label: Versions
+      description: Mod Profiler's, from the "[ModProf] v" line in console.txt, and the game's, from its main menu.
+      placeholder: Mod Profiler 4.0.0, Build 42.22
+    validations:
+      required: true
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where it runs
+      options:
+        - Single player
+        - A server hosted from the game
+        - A dedicated server
+        - A multiplayer client
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you see, with the figures, or a picture of the panel.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+      description: And how you know, if another tool or a run without the mod shows it.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: The steps
+      description: What you did, in order, and which other mods are needed to see it.
+  - type: textarea
+    id: log
+    attributes:
+      label: The log
+      description: >-
+        The "[ModProf]" lines and any error, from Zomboid/console.txt on a computer that plays, or
+        the server's log. Check them for anything private first, such as your name in a folder's
+        path.
+      render: text

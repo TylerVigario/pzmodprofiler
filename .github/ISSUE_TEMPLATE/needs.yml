@@ -1,0 +1,23 @@
+name: Something it should show or do
+description: A question about your mods' cost that Mod Profiler does not answer.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Mod Profiler only measures; it does not change what the game or another mod does. It
+        cannot see Java, or Lua that is not an event handler.
+  - type: textarea
+    id: need
+    attributes:
+      label: What you were trying to find out
+      description: The stutter, the mod or the server you were looking into.
+    validations:
+      required: true
+  - type: textarea
+    id: lacks
+    attributes:
+      label: What it does not show or do
+      description: And how you find it out now, if you can.
+    validations:
+      required: true

@@ -87,7 +87,9 @@ python tests/check.py
 ```
 
 It needs Python 3.10 or later and Lua, and runs each check CI runs that needs nothing from
-GitHub.
+GitHub. [CONTRIBUTING](.github/CONTRIBUTING.md) says what each one proves and how to shape a
+change. Report a vulnerability privately, as [SECURITY](.github/SECURITY.md) says.
+
 ## Licence
 
 **GNU Affero General Public License v3.0 or later**, see [LICENSE](LICENSE).

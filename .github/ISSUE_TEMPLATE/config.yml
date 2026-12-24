@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: A vulnerability
+    url: https://github.com/TylerVigario/pzmodprofiler/security/advisories/new
+    about: Report it privately, as the security policy says, not in an issue.
+  - name: How to use Mod Profiler, and what it cannot see
+    url: https://github.com/TylerVigario/pzmodprofiler#readme
+    about: The README covers the panel, the log, a server's settings, what it costs, and why a mod can be missing from it.
