@@ -1,0 +1,17 @@
+#!/bin/sh
+# Holds each commit message's first line to the Conventional Commit form, by the same check
+# CI runs on a pull request's title. A pull request opened from one commit takes that
+# commit's subject as its title, so a message that passes here leaves the title check
+# nothing to find. Not a gate: --no-verify skips it, and CI's required checks are the whole
+# of what is enforced. The first run of tests/check.py switches the hooks on.
+set -eu
+root=$(git rev-parse --show-toplevel)
+subject=$(sed -n '1p' "$1")
+
+# Git writes the subject of a fixup, squash or revert for you; those are reworded or
+# squashed away before a pull request is opened.
+case $subject in
+    'fixup! '* | 'squash! '* | 'amend! '*) exit 0 ;;
+esac
+
+exec sh "$root/.github/conventional-commit.sh" "$subject"

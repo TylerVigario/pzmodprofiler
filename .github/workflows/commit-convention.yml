@@ -1,0 +1,64 @@
+name: Commit convention
+
+# Both ends of the convention, by one check (.github/conventional-commit.sh), which the
+# commit-msg hook runs too:
+#
+#   Title is a Conventional Commit                    on a pull request. A pull request
+#       squash-merges with its title as the commit, so the title is checked before the merge
+#       button exists, and again whenever the title is edited. main's ruleset requires it by
+#       this name.
+#   What landed on main is a Conventional Commit      on a push to main. The title only
+#       pre-fills the merge's subject, and whoever merges can edit it, so this is the one
+#       check that reads what was actually written. It reports and is never required: it
+#       cannot run on a pull request, so a ruleset requiring it would leave every pull request
+#       waiting for a check that never comes.
+#
+# A title or a commit message is text anyone may write, so it reaches the shell only through
+# an environment variable, read as a value, never through an expression, which would be
+# filled into the script before the shell read it, and run.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  title:
+    name: Title is a Conventional Commit
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - &checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/conventional-commit.sh
+          sparse-checkout-cone-mode: false
+      - name: Check the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: sh .github/conventional-commit.sh "$TITLE"
+
+  landed:
+    name: What landed on main is a Conventional Commit
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - name: Check each commit's subject
+        env:
+          COMMITS: ${{ toJSON(github.event.commits) }}
+        run: |
+          set -eu
+          printf '%s' "$COMMITS" | jq -r '.[].message | split("\n")[0]' > "$RUNNER_TEMP/subjects"
+          failed=0
+          while IFS= read -r subject; do
+            sh .github/conventional-commit.sh "$subject" || failed=1
+          done < "$RUNNER_TEMP/subjects"
+          exit "$failed"
