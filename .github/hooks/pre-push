@@ -4,6 +4,7 @@
 # costs seconds at the keyboard rather than a CI run and a round trip.
 #
 # What needs GitHub stays in CI: the check that every workflow is in actions.lock, and CodeQL.
+# So does the release's rehearsal (release.yml), which needs git-cliff.
 # CI also runs on Lua 5.1, where this machine may have a later one.
 #
 # Not a gate: --no-verify skips it, and a push from anywhere else never runs it. CI's required

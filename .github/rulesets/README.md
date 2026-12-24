@@ -77,6 +77,7 @@ have run against the `main` it lands on: two pull requests can each pass against
 | `A release's zip packs the same each time` | `ci.yml` |
 | `Every workflow and each action it runs are in actions.lock` | `ci.yml` |
 | `Title is a Conventional Commit` | `commit-convention.yml` |
+| `Decide the version and the changelog` | `release.yml`, the release's rehearsal |
 
 A context that names no job that runs leaves every pull request waiting for an answer that
 never comes, so to rename a job or add one: take its context out here and apply, merge the

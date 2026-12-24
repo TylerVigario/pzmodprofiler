@@ -2,9 +2,9 @@
 # with the commit .github/workflows/actions.lock records for it rewritten in the same pull
 # request. The mod and its checks have no dependencies.
 #
-# It does not watch Lua and gh-actions-lock, which CI fetches at a version and digest written
-# in ci.yml. Neither is a dependency declaration Dependabot reads, so a bump is a deliberate
-# edit of both lines.
+# It does not watch Lua and gh-actions-lock, which ci.yml fetches at a version and digest written
+# there, nor git-cliff, which release.yml does. None is a dependency declaration Dependabot
+# reads, so a bump is a deliberate edit of both lines.
 #
 # A new version waits a week before it is proposed: a compromised release is usually found and
 # pulled within days, often within hours. A security update does not wait: the cooldown holds

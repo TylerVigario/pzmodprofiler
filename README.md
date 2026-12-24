@@ -16,6 +16,13 @@ This version has run in single player, on Build 42.22, on two computers. Its ser
 multiplayer sides are new, and so far tested only outside the game, so reports from a server
 are welcome.
 
+## Installing
+
+Each [release](https://github.com/TylerVigario/pzmodprofiler/releases) has one zip,
+`ModProfiler-<version>.zip`. Unzip it into `Zomboid/Workshop/`, so that
+`Zomboid/Workshop/ModProfiler/Contents` is there, and enable Mod Profiler in the mod list. To
+update, delete that `ModProfiler` folder first.
+
 ## Using it
 
 - **On or off:** Options > Mods > Mod Profiler, or the button on its panel. The switch
@@ -80,6 +87,47 @@ README.md  LICENSE  tests/  tools/  .github/   the repository's own
 
 To run it from source, put a clone, or a link to one, in `Zomboid/Workshop/`. The game loads
 a local Workshop item from its `Contents/mods`, ahead of a subscribed copy of the same mod.
+
+## Check a release
+
+A release carries two proofs, each signed through GitHub: that its zip is the one it
+published, and that this repository's release workflow packed it, from `main`. With the
+[GitHub CLI](https://cli.github.com), in the folder the zip was downloaded to, for release
+4.0.0:
+
+```sh
+gh release verify-asset v4.0.0 ModProfiler-4.0.0.zip --repo TylerVigario/pzmodprofiler
+```
+
+checks that the zip is the one release 4.0.0 published. A pass ends with
+`✓ Verification succeeded! ModProfiler-4.0.0.zip is present in release v4.0.0`.
+
+```sh
+gh attestation verify ModProfiler-4.0.0.zip --repo TylerVigario/pzmodprofiler \
+  --signer-workflow TylerVigario/pzmodprofiler/.github/workflows/release.yml \
+  --source-ref refs/heads/main --format json \
+  --jq '.[].verificationResult.signature.certificate | [.buildSignerURI, .sourceRepositoryRef] | @tsv'
+```
+
+checks where it came from. Any workflow in the repository, run from any branch, can have
+GitHub sign a statement about a file, so the command names the workflow that makes releases
+and the branch it runs from, and fails on any other. A pass prints them:
+
+```
+https://github.com/TylerVigario/pzmodprofiler/.github/workflows/release.yml@refs/heads/main	refs/heads/main
+```
+
+The statement is also a file on the release, `ModProfiler-<version>.sigstore.json`; given with
+`--bundle`, it is checked instead of GitHub's copy.
+
+Or take nobody's word for it, and pack the zip again from the source. With Python 3.10 or
+later, in a clone of this repository:
+
+```sh
+python tools/release/pack.py --commit v4.0.0 --version 4.0.0 --zip out
+```
+
+prints the SHA-256 of a zip that is the same, byte for byte, as the one published.
 
 ## Tests
 

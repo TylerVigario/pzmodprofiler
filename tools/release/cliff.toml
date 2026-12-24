@@ -1,0 +1,112 @@
+# How a release decides its version and writes its changelog, with git-cliff, at the version
+# .github/workflows/release.yml names. Read by that workflow only; nothing else runs it.
+
+[changelog]
+# The first release is Mod Profiler arriving, not a list of changes to a mod nobody had yet,
+# so it reads as one line. It is the release with no release before it: git-cliff fills
+# `previous` from the tag before the one it writes, and before the first there is none. Every
+# release after it lists what changed since the one before.
+#
+# A change marked breaking (`feat!: ...`) is one that somebody using the mod has to act on,
+# such as a setting renamed or a log line that reads differently. Those come first, under
+# their own heading, each linking the pull request that says what to do, and not again among
+# the rest.
+header = "# Changelog\n\n"
+body = """
+{% if version %}\
+## [{{ version | trim_start_matches(pat="v") }}](https://github.com/TylerVigario/pzmodprofiler/{% if previous.version %}compare/{{ previous.version }}...{{ version }}{% else %}releases/tag/{{ version }}{% endif %}) ({{ timestamp | date(format="%Y-%m-%d") }})
+
+{% else %}\
+## [Unreleased]
+
+{% endif %}\
+{% if version and not previous.version %}\
+The first release.
+{% else %}\
+{% set breaking = commits | filter(attribute="breaking", value=true) %}\
+{% if breaking %}\
+### Breaking changes
+
+Each needs something done by whoever uses what it changes: its pull request says what.
+
+{% for commit in breaking %}\
+- {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message | upper_first }}
+{% endfor %}
+{% endif %}\
+{% for group, commits in commits | filter(attribute="breaking", value=false) | group_by(attribute="group") %}\
+### {{ group | striptags | trim }}
+
+{% for commit in commits %}\
+- {% if commit.scope %}**{{ commit.scope }}:** {% endif %}{{ commit.message | upper_first }}
+{% endfor %}
+{% endfor %}\
+{% endif %}\
+"""
+trim = true
+render_always = true
+
+[git]
+# Every commit on main is a squashed pull request whose title was checked as a Conventional
+# Commit (.github/conventional-commit.sh).
+conventional_commits = true
+filter_unconventional = true
+split_commits = false
+# A commit marked breaking is never dropped, whatever its type: the `!` is its author saying
+# somebody has to act on it, and the specification makes that a step on any type.
+protect_breaking_commits = true
+filter_commits = true
+topo_order = false
+sort_commits = "oldest"
+# A release's tag is v and its version: v4.1.0. Nothing else that starts with v names one.
+tag_pattern = "^v[0-9]+\\.[0-9]+\\.[0-9]+$"
+# The squash's body is blank, so what a change means is in its pull request: the `(#n)`
+# GitHub appends to every squash's title becomes the link to it.
+commit_preprocessors = [
+  { pattern = '\(#(\d+)\)', replace = "([#${1}](https://github.com/TylerVigario/pzmodprofiler/pull/${1}))" },
+]
+# WHAT A RELEASE IS FOR IS WHAT A PLAYER GETS. The Workshop gives every subscriber each new
+# version, and a server and the players who join it must hold the same files, so a version
+# that changes nothing in the mod makes people update for nothing.
+#
+# The specification gives `feat` and `fix` their meaning, a feature the minor version and a
+# fix the patch, and leaves every other type's to the project. Here the line is whether the
+# release's zip holds something different:
+#
+# - `revert` undoes a change players got, so it is listed with the fixes.
+# - `perf`, `refactor` and `build` change the mod's Lua, or how the zip is packed.
+# - `style`, `ci`, `docs`, `test` and `chore` leave the zip as it is: they neither raise the
+#   version nor appear. Dependabot's updates of GitHub's actions are `ci`. A type none of
+#   these names is read as nothing too.
+#
+# ONE LIST DECIDES BOTH. git-cliff works the version out from these same parsers, so a type
+# cannot appear without raising the version, nor raise it without appearing. A run with
+# nothing since the last release but types left out has nothing to release, whatever step it
+# names: git-cliff gives back the last release's version. So a change to a file that ships is
+# never `docs`; typed so, it reaches players only with the next change that counts.
+#
+# The release's own commit, `chore(release): v4.1.0`, is a chore, so the changelog it writes
+# leaves it out. Case-insensitive, since the title check takes `Fix:` as readily as `fix:`.
+commit_parsers = [
+  { message = "(?i)^feat",     group = "<!-- 0 -->Features" },
+  { message = "(?i)^fix",      group = "<!-- 1 -->Bug Fixes" },
+  { message = "(?i)^revert",   group = "<!-- 1 -->Bug Fixes" },
+  { message = "(?i)^perf",     group = "<!-- 2 -->Performance" },
+  { message = "(?i)^refactor", group = "<!-- 3 -->Refactoring" },
+  { message = "(?i)^build",    group = "<!-- 4 -->Build & Packaging" },
+  { message = "(?i)^style",    skip = true },
+  { message = "(?i)^ci",       skip = true },
+  { message = "(?i)^docs",     skip = true },
+  { message = "(?i)^test",     skip = true },
+  { message = "(?i)^chore",    skip = true },
+]
+
+[bump]
+# The step from the last release, when the run leaves it to the commits ("auto"): a breaking
+# change, the major version; a feature, the minor; any other type that counts (above), the
+# patch. The run can name the step instead, when there is something to release.
+breaking_always_bump_major = true
+features_always_bump_minor = true
+# The first release, when there is no tag yet, as its tag. It is the version mod.info and the
+# core have held since before there were releases: the numbers go on from the server profiler
+# this mod grew out of, whose last was 3.1.0.
+initial_tag = "v4.0.0"

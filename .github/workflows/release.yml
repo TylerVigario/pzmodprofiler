@@ -1,0 +1,459 @@
+name: Release
+
+# Makes a release of Mod Profiler: decides its version from the commits, packs its zip, signs
+# where that came from, publishes it, and then records the release in the branch. Started by
+# hand, from Actions, on main; with dry-run, from any branch, it writes nothing. The Workshop is
+# not its to write: a maintainer uploads the released version from the game
+# (.github/CONTRIBUTING.md).
+#
+#   Decide the version and the changelog (every pull request must pass it too)
+#       git-cliff reads the commits since the last release (tools/release/cliff.toml) and
+#       decides the step, unless the run names it: a squash merged under the wrong type cannot
+#       be retyped. When nothing since the last release reaches a player, there is nothing to
+#       release, whatever step is named, and the run stops there having written nothing. First,
+#       mod.info and the core must record the last release this commit holds, since only a
+#       release writes them. On a pull request this is a rehearsal, so a change that would stop
+#       the next release fails there and not on the day.
+#   Gate
+#       Every check ci.yml makes of a pull request, made again of the commit being released. The
+#       same jobs, called, not a copy of them.
+#   Pack the release's zip
+#       tools/release/pack.py, as the gate has just packed it twice. Anyone can pack a release
+#       again from its tag and get its zip byte for byte.
+#   Sign where the zip came from
+#       GitHub signs a statement of the workflow, commit and run that packed it (build
+#       provenance). A job of its own, which runs none of the repository's code and never holds
+#       the zip: only the digest the packing reported. So what packs the zip cannot sign, and
+#       what signs cannot change what it signs.
+#   Publish, then record
+#       The one job that writes, and the only one that declares the release environment, which
+#       holds the release App's key and which only main may deploy to. A repository secret would
+#       reach any run of any branch, so anyone able to push one could take the App's token. In
+#       order:
+#       1. Stop, with nothing written, if main has moved since the run read it, the version
+#          exists, or the zip is not the one the provenance signs.
+#       2. Ask GitHub to make the release's commit, `chore(release): v4.1.0`: the built commit
+#          plus the version, in mod.info and the core, and the changelog. The built commit is
+#          its parent, and the version the only difference between the zip and what it packed,
+#          so the tag names exactly what the zip holds. GitHub makes and signs it for the App,
+#          which supplies no author, committer or signature: a release is the one writer that
+#          reaches main without review, so it never pushes a commit of its own making. The
+#          commit is checked as a half-done release's would be (below), so a release that
+#          publishes is always one that can be finished.
+#       3. Draft the release on that commit, titled with its tag, with the zip and the
+#          provenance, and check each file's digest as GitHub holds it.
+#       4. Read main again, and publish only if it is still at the built commit. A pull request
+#          merged while the run worked would leave the release's commit unable to land, and one
+#          laid on the moved branch instead would name a tree nobody packed. Publishing creates
+#          the tag; with immutable releases on, it freezes the tag and every file.
+#       5. Move main to the release's commit, by fast-forward. Publishing is the step that cannot
+#          be taken back, so the record follows the fact: a failed publish leaves no tag and no
+#          record claiming a release that does not exist.
+#
+# A release left half-done, published but not yet recorded, is finished by the next run instead
+# of a new one, and only onto the release's own commit: one GitHub made and signed for the App,
+# changing nothing but the version and the changelog, with the version the tag's, a single
+# parent where main is, and a published release the App made. Finishing it moves main past
+# everything that reviews a change, so a tag alone is not evidence enough: anything that can
+# write the repository's contents could make one. Until it is finished, a pull request's
+# rehearsal fails, since a merge would leave the release's commit unable to land.
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "The step from the last release: auto lets the commits decide; patch, minor or major overrides them"
+        type: choice
+        options: [auto, patch, minor, major]
+        default: auto
+        required: true
+      dry-run:
+        description: "Decide the version, preview the changelog and run the gate; write nothing"
+        type: boolean
+        default: false
+        required: false
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One release at a time, and never cancelled part-way; a pull request's rehearsal gives way to
+  # its next push.
+  group: ${{ github.event_name == 'pull_request' && format('release-rehearsal-{0}', github.ref) || 'release' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  plan:
+    name: Decide the version and the changelog
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # git-cliff, fetched at an exact version from its release and held to the digest GitHub
+      # records for that file. A bump changes both lines.
+      GIT_CLIFF_VERSION: "2.14.2"
+      GIT_CLIFF_SHA256: "24f397c733add5390fdceee3a2088588ab0d5f944ce00d34cb7029b888cf2db4"
+    outputs:
+      commit: ${{ steps.where.outputs.commit }}
+      version: ${{ steps.version.outputs.version }}
+      finish-tag: ${{ steps.state.outputs.finish-tag }}
+    steps:
+      - name: A release is made from main
+        if: github.event_name == 'workflow_dispatch' && !inputs.dry-run && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::A release is made from main, not $GITHUB_REF. A dry run can rehearse it from any branch."
+          exit 1
+      - uses: actions/checkout@v7.0.1
+        with:
+          # Every commit and tag: the version is decided from the commits since the last.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: The commit this run releases
+        id: where
+        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Set up git-cliff
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          name="git-cliff-${GIT_CLIFF_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          curl -sSfL --retry 3 -o "$tmp/$name" \
+            "https://github.com/orhun/git-cliff/releases/download/v${GIT_CLIFF_VERSION}/$name"
+          echo "${GIT_CLIFF_SHA256}  $tmp/$name" | sha256sum -c -
+          tar -xzf "$tmp/$name" -C "$tmp"
+          sudo install -m 0755 "$tmp/git-cliff-${GIT_CLIFF_VERSION}/git-cliff" /usr/local/bin/git-cliff
+          git-cliff --version
+      - name: Whether the last release was left half-done
+        id: state
+        run: |
+          set -euo pipefail
+          # The newest version tag, which this commit holds unless the release that made it stopped
+          # before moving main. A pull request fails until that release is finished: a merge would
+          # move main past the release's commit, and nothing could then record it.
+          newest=$(git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+          if [ -n "$newest" ] && ! git merge-base --is-ancestor "$newest" HEAD; then
+            if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+              echo "::error::$newest is published but not recorded in main. Run the release again, which finishes it, before merging anything; then run this check again."
+              exit 1
+            fi
+            echo "finish-tag=$newest" >> "$GITHUB_OUTPUT"
+            echo "::notice::$newest is published but not recorded in this branch. A run that writes finishes it, and makes no new release; run again for the next."
+            echo "$newest was published but not recorded in this branch: a run that writes finishes it, and makes no new release." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: mod.info and the core record the last release
+        id: recorded
+        run: |
+          set -euo pipefail
+          # Only a release writes the version, so it is that of the newest release this commit
+          # holds: the newest version tag it descends from. A release left half-done is not
+          # recorded here yet, and is not an ancestor. On a pull request, this refuses a change
+          # to the version by hand.
+          recorded=$(python3 tools/release/pack.py --recorded)
+          last=$(git tag --merged HEAD --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
+          if [ -n "$last" ] && [ "$recorded" != "${last#v}" ]; then
+            echo "::error::mod.info and the core say $recorded, but the last release this commit holds is $last. Only a release writes the version."
+            exit 1
+          fi
+          echo "recorded=$recorded" >> "$GITHUB_OUTPUT"
+          echo "last=${last#v}" >> "$GITHUB_OUTPUT"
+      - name: The version
+        id: version
+        if: steps.state.outputs.finish-tag == ''
+        env:
+          BUMP: ${{ inputs.bump || 'auto' }}
+          RECORDED: ${{ steps.recorded.outputs.recorded }}
+          LAST: ${{ steps.recorded.outputs.last }}
+        run: |
+          set -euo pipefail
+          next=$(git-cliff --config tools/release/cliff.toml --bumped-version --bump "$BUMP")
+          version=${next#v}
+          if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::git-cliff decided \"$next\", which is not a version."
+            exit 1
+          fi
+          # Before the first release, the files hold the version it takes, whatever step the run
+          # names.
+          if [ -z "$LAST" ] && [ "$version" != "$RECORDED" ]; then
+            echo "::error::The first release is $version (tools/release/cliff.toml), but mod.info and the core say $RECORDED."
+            exit 1
+          fi
+          # git-cliff gives back the last release's own version when nothing since it reaches a
+          # player, whatever step the run names (tools/release/cliff.toml).
+          if [ "$version" = "$LAST" ]; then
+            echo "::notice::Nothing since v$LAST reaches a player. Nothing to release, and nothing was written."
+            echo "Nothing since v$LAST reaches a player: nothing to release, and nothing was written." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+            echo "::error::v$version exists, but the last release this commit holds is ${LAST:-none}. Nothing was written."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: The changelog and the record
+        if: steps.version.outputs.version != ''
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          # The version, in the two files that hold it.
+          python3 tools/release/pack.py --version "$VERSION" --record record
+          # The changelog: this release's entries above the ones before, which never change.
+          if [ -f CHANGELOG.md ]; then
+            cp CHANGELOG.md record/CHANGELOG.md
+            git-cliff --config tools/release/cliff.toml --unreleased --tag "$tag" --prepend record/CHANGELOG.md
+          else
+            git-cliff --config tools/release/cliff.toml --unreleased --tag "$tag" --output record/CHANGELOG.md
+          fi
+          git-cliff --config tools/release/cliff.toml --unreleased --tag "$tag" --strip all --output record/notes.md
+          printf '\n%s\n' "[How to install the zip](https://github.com/$GITHUB_REPOSITORY/blob/$tag/README.md#installing), and [how to check](https://github.com/$GITHUB_REPOSITORY/blob/$tag/README.md#check-a-release) that it is what this release's source packs, and where it came from." >> record/notes.md
+          {
+            echo "## $tag, from $(git rev-parse --short=12 HEAD)"
+            echo
+            cat record/notes.md
+            echo
+            echo "### What the release writes beside the changelog"
+            echo
+            echo '```diff'
+            diff -ru Contents record/Contents | grep -E '^[-+]' || echo "nothing: these files say $VERSION already"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7.0.2
+        if: github.event_name == 'workflow_dispatch' && steps.version.outputs.version != ''
+        with:
+          name: record
+          path: record/
+          if-no-files-found: error
+          retention-days: 7
+
+  gate:
+    name: Gate
+    needs: plan
+    # Not on a pull request, where ci.yml runs by itself, nor when there is nothing to release.
+    if: github.event_name == 'workflow_dispatch' && needs.plan.outputs.version != ''
+    uses: ./.github/workflows/ci.yml
+
+  zip:
+    name: Pack the release's zip
+    needs: plan
+    if: github.event_name == 'workflow_dispatch' && needs.plan.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      sum: ${{ steps.pack.outputs.sum }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pack it
+        id: pack
+        env:
+          COMMIT: ${{ needs.plan.outputs.commit }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          # The commit plan decided on, which is the one checked out: every job of a run checks
+          # out the same commit, even when the branch has moved.
+          sum=$(python3 tools/release/pack.py --commit "$COMMIT" --version "$VERSION" --zip "$RUNNER_TEMP/zip")
+          echo "$sum" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "sum=$sum" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: zip
+          path: ${{ runner.temp }}/zip/
+          if-no-files-found: error
+          retention-days: 7
+
+  attest:
+    name: Sign where the zip came from
+    needs: [plan, gate, zip]
+    if: github.event_name == 'workflow_dispatch' && !inputs.dry-run
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # The one job that can sign, and it runs none of the repository's code and never holds the
+    # zip: no checkout and no download, only the digest the packing reported.
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - name: The digest the packing reported
+        env:
+          SUM: ${{ needs.zip.outputs.sum }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          set -euo pipefail
+          # One line, a digest and the zip's name, as sha256sum writes them.
+          if ! [[ $SUM =~ ^[0-9a-f]{64}\ \ ModProfiler-${VERSION//./\\.}\.zip$ ]]; then
+            echo "::error::The packing reported \"$SUM\", not the digest of ModProfiler-$VERSION.zip."
+            exit 1
+          fi
+          printf '%s\n' "$SUM" | tee "$RUNNER_TEMP/subjects"
+      # SLSA build provenance, the action's default: this workflow, its run, its commit and its
+      # inputs, signed with the run's identity and recorded in the public transparency log.
+      - uses: actions/attest@v4.2.2
+        id: attest
+        with:
+          subject-checksums: ${{ runner.temp }}/subjects
+      # The provenance goes on the release beside the zip, frozen with it: GitHub's own copy can
+      # be deleted, and a bundle on the release verifies with no network.
+      - name: The provenance, as a file
+        env:
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          mkdir provenance
+          cp "$BUNDLE" "provenance/ModProfiler-$VERSION.sigstore.json"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: provenance
+          path: provenance/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish, then record
+    needs: [plan, zip, attest]
+    if: >-
+      !cancelled() && github.event_name == 'workflow_dispatch' && !inputs.dry-run
+      && needs.plan.result == 'success'
+      && (needs.plan.outputs.finish-tag != '' || needs.attest.result == 'success')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: release
+    env:
+      COMMIT: ${{ needs.plan.outputs.commit }}
+      VERSION: ${{ needs.plan.outputs.version }}
+      FINISH_TAG: ${{ needs.plan.outputs.finish-tag }}
+      SUM: ${{ needs.zip.outputs.sum }}
+    steps:
+      - uses: actions/create-github-app-token@v3.4.0
+        id: app
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+      - uses: actions/download-artifact@v8.0.2
+        if: env.FINISH_TAG == ''
+        with:
+          path: in
+      - name: Publish, then record
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GH_REPO: ${{ github.repository }}
+          APP: ${{ steps.app.outputs.app-slug }}[bot]
+        run: |
+          set -euo pipefail
+          api() { gh api -H 'X-GitHub-Api-Version: 2022-11-28' "$@"; }
+          stop() { echo "::error::$*"; exit 1; }
+          main_at() { api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha; }
+
+          # The two files that hold the version, and the one line of each it is on, which
+          # tools/release/pack.py writes.
+          info='Contents/mods/ModProfiler/42/mod.info'
+          core='Contents/mods/ModProfiler/42/media/lua/shared/!!!!_ModProfiler.lua'
+          version_line='(modversion=[0-9.]+|local MP = \{ version = "[0-9.]+" \})'
+
+          # Whether a commit is a release's own: GitHub made and signed it for the App, with one
+          # parent, it changes the changelog and nothing else but the version, and the version it
+          # records is the release's.
+          is_release_commit() {
+            local commit=$1 version=$2 parent=$3
+            local made
+            made=$(api "repos/$GH_REPO/commits/$commit" \
+              --jq '[.author.login, .committer.login, .commit.verification.verified, (.parents | length), .parents[0].sha, .commit.message] | @json') \
+              || { echo "GitHub did not give it"; return 1; }
+            [ "$(jq -r '.[0]' <<< "$made")" = "$APP" ] || { echo "its author is $(jq -r '.[0]' <<< "$made"), not $APP"; return 1; }
+            [ "$(jq -r '.[1]' <<< "$made")" = "web-flow" ] || { echo "GitHub did not commit it"; return 1; }
+            [ "$(jq -r '.[2]' <<< "$made")" = "true" ] || { echo "its signature is not verified"; return 1; }
+            [ "$(jq -r '.[3]' <<< "$made")" = "1" ] || { echo "it does not have one parent"; return 1; }
+            [ "$(jq -r '.[4]' <<< "$made")" = "$parent" ] || { echo "its parent is not $parent"; return 1; }
+            [ "$(jq -r '.[5]' <<< "$made")" = "chore(release): v$version" ] || { echo "its message is not the release's"; return 1; }
+            local signed
+            signed=$(api graphql -f oid="$commit" -f owner="${GH_REPO%/*}" -f name="${GH_REPO#*/}" -f query='
+              query($owner: String!, $name: String!, $oid: GitObjectID!) {
+                repository(owner: $owner, name: $name) {
+                  object(oid: $oid) { ... on Commit { signature { isValid wasSignedByGitHub } } }
+                }
+              }' --jq '.data.repository.object.signature | "\(.isValid) \(.wasSignedByGitHub)"')
+            [ "$signed" = "true true" ] || { echo "GitHub did not sign it"; return 1; }
+            local change others lines
+            change=$(api "repos/$GH_REPO/compare/$parent...$commit") || { echo "GitHub did not compare it with its parent"; return 1; }
+            jq -e 'any(.files[]; .filename == "CHANGELOG.md")' <<< "$change" > /dev/null || { echo "it does not change CHANGELOG.md"; return 1; }
+            others=$(jq -r --arg info "$info" --arg core "$core" \
+              '[.files[].filename] - ["CHANGELOG.md", $info, $core] | join(", ")' <<< "$change")
+            [ -z "$others" ] || { echo "it changes $others"; return 1; }
+            lines=$(jq -r '.files[] | select(.filename != "CHANGELOG.md") | .patch' <<< "$change" \
+              | grep -E '^[-+]' | grep -v -x -E "[-+]$version_line" || true)
+            [ -z "$lines" ] || { echo "it changes more of mod.info or the core than the version"; return 1; }
+            local path line held
+            for path in "$info" "$core"; do
+              if [ "$path" = "$info" ]; then line="modversion=$version"; else line="local MP = { version = \"$version\" }"; fi
+              held=$(api "repos/$GH_REPO/contents/$path?ref=$commit" -H 'Accept: application/vnd.github.raw+json') \
+                || { echo "GitHub did not give its $path"; return 1; }
+              grep -q -x -F "$line" <<< "$held" || { echo "its $path records another version"; return 1; }
+            done
+          }
+
+          if [ -n "$FINISH_TAG" ]; then
+            # Finish a release left half-done, only onto its own commit.
+            version=${FINISH_TAG#v}
+            commit=$(api "repos/$GH_REPO/git/ref/tags/$FINISH_TAG" --jq '.object.sha')
+            release=$(api "repos/$GH_REPO/releases/tags/$FINISH_TAG" --jq '"\(.draft) \(.author.login)"') \
+              || stop "$FINISH_TAG has no published release, so it is not a release to finish."
+            [ "$release" = "false $APP" ] || stop "$FINISH_TAG's release was not published by $APP."
+            parent=$(main_at)
+            why=$(is_release_commit "$commit" "$version" "$parent") \
+              || stop "$FINISH_TAG names $commit, which is not a release's own commit on main ($parent): $why. Nothing was written."
+            api -X PATCH "repos/$GH_REPO/git/refs/heads/main" -f sha="$commit" -F force=false > /dev/null
+            echo "Finished $FINISH_TAG: main is at its commit, $commit." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          tag="v$VERSION"
+          # 1. Nothing is written if main has moved, the version exists, or the zip is not
+          #    exactly the one the provenance signs.
+          [ "$(main_at)" = "$COMMIT" ] || stop "main has moved past $COMMIT, which this run packed. Nothing was written; run the release again."
+          ! api "repos/$GH_REPO/git/ref/tags/$tag" --silent 2> /dev/null || stop "$tag exists already. Nothing was written."
+          [ "$(cd in/zip && sha256sum -- *)" = "$SUM" ] \
+            || stop "The zip downloaded is not the one the packing reported and the provenance signs. Nothing was written."
+          # A draft an earlier run left is not published, so nobody has it; it goes.
+          for id in $(api "repos/$GH_REPO/releases" --paginate \
+              --jq ".[] | select(.draft and .tag_name == \"$tag\" and .author.login == \"$APP\") | .id"); do
+            api -X DELETE "repos/$GH_REPO/releases/$id"
+            echo "Deleted an earlier run's draft of $tag."
+          done
+
+          # 2. The release's commit, made and signed by GitHub for the App.
+          base=$(api "repos/$GH_REPO/git/commits/$COMMIT" --jq .tree.sha)
+          jq -n --arg base "$base" --arg info "$info" --arg core "$core" \
+            --rawfile changelog in/record/CHANGELOG.md --rawfile info_now "in/record/$info" --rawfile core_now "in/record/$core" \
+            '{base_tree: $base, tree: [
+               {path: "CHANGELOG.md", mode: "100644", type: "blob", content: $changelog},
+               {path: $info, mode: "100644", type: "blob", content: $info_now},
+               {path: $core, mode: "100644", type: "blob", content: $core_now}]}' > tree.json
+          tree=$(api "repos/$GH_REPO/git/trees" --input tree.json --jq .sha)
+          jq -n --arg message "chore(release): $tag" --arg tree "$tree" --arg parent "$COMMIT" \
+            '{message: $message, tree: $tree, parents: [$parent]}' > commit.json
+          commit=$(api "repos/$GH_REPO/git/commits" --input commit.json --jq .sha)
+          why=$(is_release_commit "$commit" "$VERSION" "$COMMIT") \
+            || stop "The release's commit, $commit, would not pass as a release's own: $why. Nothing was published."
+
+          # 3. The draft, with the zip and the provenance, each checked as GitHub holds it.
+          gh release create "$tag" --draft --target "$commit" --title "$tag" \
+            --notes-file in/record/notes.md in/zip/* in/provenance/*
+          id=$(api "repos/$GH_REPO/releases" --jq "[.[] | select(.draft and .tag_name == \"$tag\") | .id][0]")
+          held=$(api "repos/$GH_REPO/releases/$id/assets" --paginate --jq '.[] | "\(.name) \(.digest)"' | sort)
+          made=$(sha256sum in/zip/* in/provenance/* | sed -E 's|^([0-9a-f]+) .*/([^/]+)$|\2 sha256:\1|' | sort)
+          [ "$held" = "$made" ] || { api -X DELETE "repos/$GH_REPO/releases/$id"; stop "The draft's files are not the ones packed and signed. Nothing was published."; }
+
+          # 4. Publish, only while main is still where the run started.
+          if [ "$(main_at)" != "$COMMIT" ]; then
+            api -X DELETE "repos/$GH_REPO/releases/$id"
+            stop "main moved past $COMMIT while the run worked. The draft is deleted and nothing was published; run the release again."
+          fi
+          api -X PATCH "repos/$GH_REPO/releases/$id" -F draft=false -f make_latest=true > /dev/null
+          echo "Published $tag on $commit." | tee -a "$GITHUB_STEP_SUMMARY"
+
+          # 5. Record it: main moves to the release's commit, by fast-forward.
+          api -X PATCH "repos/$GH_REPO/git/refs/heads/main" -f sha="$commit" -F force=false > /dev/null \
+            || stop "$tag is published, and main could not be moved to its commit, $commit. The next run finishes it."
+          echo "Recorded: main is at $commit." | tee -a "$GITHUB_STEP_SUMMARY"
