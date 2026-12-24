@@ -1,5 +1,6 @@
 # Mod Profiler
 
+[![CI](https://github.com/TylerVigario/pzmodprofiler/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/TylerVigario/pzmodprofiler/actions/workflows/ci.yml?query=branch%3Amain)
 [![Licence: AGPL-3.0-or-later](https://img.shields.io/badge/licence-AGPL--3.0--or--later-blue)](LICENSE)
 
 A Project Zomboid Build 42 mod that shows which mods' Lua takes the main thread's time,
@@ -73,7 +74,7 @@ The repository is the Workshop item, in the layout the game's own uploader asks 
 workshop.txt                 title, description, tags, visibility: what the uploader reads
 preview.png                  the item's picture, 256 x 256
 Contents/mods/ModProfiler/   the mod, all that is uploaded with those two
-README.md  LICENSE  tests/   the repository's own
+README.md  LICENSE  tests/  .github/   the repository's own
 ```
 
 To run it from source, put a clone, or a link to one, in `Zomboid/Workshop/`. The game loads
@@ -82,14 +83,11 @@ a local Workshop item from its `Contents/mods`, ahead of a subscribed copy of th
 ## Tests
 
 ```sh
-lua tests/test_core.lua "Contents/mods/ModProfiler/42/media/lua/shared/!!!!_ModProfiler.lua" sp
-python tests/mutate_core.py
+python tests/check.py
 ```
 
-`test_core.lua` runs one scenario a call: `sp`, `sp-off`, `server`, `server-sample`,
-`server-exact`, `client-default` or `client-optin`. `mutate_core.py` breaks the core in 16
-ways, one at a time, and fails if any of them passes every scenario.
-
+It needs Python 3.10 or later and Lua, and runs each check CI runs that needs nothing from
+GitHub.
 ## Licence
 
 **GNU Affero General Public License v3.0 or later**, see [LICENSE](LICENSE).

@@ -1,0 +1,22 @@
+#!/bin/sh
+# Runs, before a push, what CI's required jobs run that needs nothing but this machine:
+# tests/check.py, which each of those jobs (ci.yml) runs for its own check. A failure here
+# costs seconds at the keyboard rather than a CI run and a round trip.
+#
+# What needs GitHub stays in CI: the check that every workflow is in actions.lock, and CodeQL.
+# CI also runs on Lua 5.1, where this machine may have a later one.
+#
+# Not a gate: --no-verify skips it, and a push from anywhere else never runs it. CI's required
+# checks are the whole of what is enforced. The first run of tests/check.py switches the hooks
+# on.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+
+# Windows can answer to python3 with a stub that only opens the Store, so each name is tried
+# by running it.
+for python in python3 python; do
+    if "$python" -c '' >/dev/null 2>&1; then
+        exec "$python" tests/check.py --hook >&2
+    fi
+done
+echo "pre-push: not run: there is no Python here, so nothing was checked. CI runs the checks." >&2
