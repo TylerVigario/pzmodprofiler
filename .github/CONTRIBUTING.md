@@ -5,6 +5,7 @@ This guide is for changing Mod Profiler; using it is the [README](../README.md)'
 ## Set up
 
 - **Python 3.10 or later**, for the checks. They use nothing outside its standard library.
+- **Git.** The `zip` check packs your last commit with it.
 - **Lua**, with `lua` and `luac` on your PATH. CI uses 5.1, whose language the game's own
   engine, Kahlua, follows. A later one runs the checks too, and passes syntax the game
   refuses, so CI can still find what yours did not.
@@ -17,7 +18,7 @@ This guide is for changing Mod Profiler; using it is the [README](../README.md)'
 python tests/check.py
 ```
 
-It runs five checks, and says what each found:
+It runs six checks, and says what each found:
 
 | Check | What it proves |
 |---|---|
@@ -26,6 +27,7 @@ It runs five checks, and says what each found:
 | `mutations` | each way `tests/mutate_core.py` breaks the core fails a scenario |
 | `item` | the Workshop item is laid out as the game's uploader asks |
 | `agrees` | the version and the licence say the same wherever they are written |
+| `zip` | a release's zip, packed from your last commit, comes out the same each time |
 
 `python tests/check.py scenarios` runs one. The first run in a clone switches on two git
 hooks, kept in `.github/hooks`: `pre-push` runs the checks before a push, and `commit-msg`

@@ -75,7 +75,7 @@ The repository is the Workshop item, in the layout the game's own uploader asks 
 workshop.txt                 title, description, tags, visibility: what the uploader reads
 preview.png                  the item's picture, 256 x 256
 Contents/mods/ModProfiler/   the mod, all that is uploaded with those two
-README.md  LICENSE  tests/  .github/   the repository's own
+README.md  LICENSE  tests/  tools/  .github/   the repository's own
 ```
 
 To run it from source, put a clone, or a link to one, in `Zomboid/Workshop/`. The game loads

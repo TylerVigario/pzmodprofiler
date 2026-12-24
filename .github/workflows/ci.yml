@@ -10,6 +10,7 @@ name: CI
 #   Every way the core is broken fails a test
 #   The Workshop item is laid out as the game asks
 #   The version and the licence agree wherever they are written
+#   A release's zip packs the same each time
 #                                tests/check.py, one check each; it says what each one proves.
 #                                The pre-push hook (.github/hooks/pre-push) runs the same
 #                                script before a push.
@@ -105,6 +106,14 @@ jobs:
     steps:
       - *checkout
       - run: python3 tests/check.py agrees
+
+  zip:
+    name: A release's zip packs the same each time
+    runs-on: ubuntu-latest
+    timeout-minutes: *timeout
+    steps:
+      - *checkout
+      - run: python3 tests/check.py zip
 
   lockfile:
     name: Every workflow and each action it runs are in actions.lock
