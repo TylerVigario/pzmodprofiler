@@ -1,0 +1,5 @@
+name=Mod Profiler
+id=ModProfiler
+description=Shows which mods' Lua is taking the time, ranked as bars, down to the function. F9 shows or hides it (rebind in Options > Mods > Mod Profiler). For single player, multiplayer clients and dedicated servers, where it writes to the log. Diagnostic only: it changes nothing in your game. AGPL-3.0-or-later.
+modversion=4.0.0
+versionMin=42.0

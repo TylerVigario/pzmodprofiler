@@ -1,0 +1,11 @@
+version=1
+title=Mod Profiler
+description=Shows which mods' Lua takes the main thread's time, down to the file and line of each handler. Made for single player, servers and multiplayer clients. So far it has run in single player only; its server and client sides are tested outside the game.
+description=
+description=Every event handler is timed and counted against the mod that registered it. Nested handlers are subtracted, so each figure is self time. The panel (F9) shows the top mods and functions, the profiler's own cost and the last hitch. The switch is in Options > Mods > Mod Profiler and works instantly in both directions; off costs about 0.05 microseconds a call.
+description=
+description=It cannot see Java, including the Java side of ZombieBuddy mods.
+description=
+description=Source, and where to report a problem: https://github.com/TylerVigario/pzmodprofiler. Free software, AGPL-3.0-or-later.
+tags=Build 42;Framework;Multiplayer
+visibility=private
