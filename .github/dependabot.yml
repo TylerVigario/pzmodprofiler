@@ -1,0 +1,31 @@
+# Dependabot watches one thing: the actions the workflows run, each named by its release tag,
+# with the commit .github/workflows/actions.lock records for it rewritten in the same pull
+# request. The mod and its checks have no dependencies.
+#
+# It does not watch Lua and gh-actions-lock, which CI fetches at a version and digest written
+# in ci.yml. Neither is a dependency declaration Dependabot reads, so a bump is a deliberate
+# edit of both lines.
+#
+# A new version waits a week before it is proposed: a compromised release is usually found and
+# pulled within days, often within hours. A security update does not wait: the cooldown holds
+# version updates only. A longer wait for a major version cannot be asked for here: GitHub
+# Actions does not tell majors apart, and a key an ecosystem refuses fails the whole file,
+# leaving Dependabot on the last file it accepted.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      # CodeQL's init and analyze steps must run the same version: analyze refuses what
+      # another version's init wrote. Proposed apart, each would fail against the other's old
+      # version and neither could merge, so they move as one.
+      codeql-action:
+        patterns:
+          - "github/codeql-action*"
