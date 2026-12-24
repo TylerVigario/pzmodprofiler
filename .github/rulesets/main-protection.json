@@ -63,6 +63,10 @@
           {
             "context": "Title is a Conventional Commit",
             "integration_id": 15368
+          },
+          {
+            "context": "Decide the version and the changelog",
+            "integration_id": 15368
           }
         ],
         "strict_required_status_checks_policy": true

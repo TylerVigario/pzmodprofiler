@@ -54,15 +54,13 @@ never edited by hand. One it leaves out does not run.
   unrelated tidy goes in its own.
 - **The title is a Conventional Commit**, and the pull request squash-merges with it as the
   commit: a type, a scope in parentheses if one helps, then what is true once it lands, as in
-  `fix(panel): the bars fit a long mod name`. Two types mean something: `feat` is a new
-  feature and `fix` a fix. Any other, such as `docs`, `ci` or `test`, is a label for the
-  reader. A `!` before the colon marks a change that breaks what worked before. CI checks the
-  title, and checks it again when you edit it.
+  `fix(panel): the bars fit a long mod name`. The type decides whether there is a release, and
+  which: see [Releases](#releases). CI checks the title, and checks it again when you edit it.
 - **The description says what changed and what was measured,** and closes the issue it fixes:
   `Closes #123`.
 - **When behaviour changes, change the README with it.**
-- **Leave the version alone.** It is written in `mod.info` and in the core, and a maintainer
-  moves both at a release.
+- **Leave the version alone.** It is written in `mod.info` and in the core, and only a release
+  writes it; CI refuses a change to it by hand.
 
 What the mod must keep to:
 
@@ -71,6 +69,43 @@ What the mod must keep to:
 - It costs next to nothing when off, and says what it costs when on.
 - Its settings on a server stay outside the mod's own files. A server compares those with a
   joining player's, and a file that differs refuses the join.
+
+## Releases
+
+A maintainer starts each release from Actions, and
+[the release workflow](workflows/release.yml) does the rest. It decides the version from the
+titles of the pull requests merged since the last release, publishes the zip, and writes the
+version and the changelog into `main` itself. Nobody edits `CHANGELOG.md` by hand.
+
+What counts is what a player gets, so the type of your title decides it:
+
+| Type | The release | The changelog |
+|---|---|---|
+| `feat` | a new minor version | Features |
+| `fix`, `revert` | a new patch | Bug Fixes |
+| `perf`, `refactor`, `build` | a new patch | Performance, Refactoring, Build & Packaging |
+| `style`, `ci`, `docs`, `test`, `chore` | none | not listed |
+
+A `!` after the type marks a breaking change, one that somebody using the mod has to act on,
+such as a setting renamed: a new major version. Your pull request says what to do, and the
+changelog lists it first. A title's words become its line in the changelog, linked to its pull
+request.
+
+A change to a file that ships, which is anything in `Contents/`, `workshop.txt` or
+`preview.png`, is never `docs`: typed so, it would reach players only with the next change that
+counts.
+
+### Upload it to the Workshop
+
+By hand, since the only other way is to keep a Steam login where the workflow can use it.
+After the release:
+
+1. In the clone the game sees in `Zomboid/Workshop/`, pull `main` and check that it is the
+   release and nothing else: `git status` is clean, and `git describe --tags --exact-match`
+   names the release.
+2. In the game's main menu, choose Workshop, then "Create and update items", and choose Mod
+   Profiler.
+3. Under "Edit Change Notes", give the release's notes, then upload.
 
 ## Licence
 

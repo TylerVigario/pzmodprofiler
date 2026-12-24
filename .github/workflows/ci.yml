@@ -24,6 +24,9 @@ name: CI
 # The game runs its Lua on Kahlua, an engine of its own that follows Lua 5.1, so the checks run
 # on 5.1. A later version passes syntax the game refuses.
 #
+# A release calls the whole of it as its gate (release.yml), so what it releases passes the same
+# jobs a pull request does.
+#
 # Once a week the whole of it runs on main as well, because a tag an action is locked to can
 # move without a commit here. A scheduled run that fails tells the maintainer between pull
 # requests.
@@ -35,6 +38,7 @@ on:
   schedule:
     - cron: "17 6 * * 1"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
