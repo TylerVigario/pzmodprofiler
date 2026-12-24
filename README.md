@@ -21,10 +21,10 @@ are welcome.
 - **On or off:** Options > Mods > Mod Profiler, or the button on its panel. The switch
   takes effect immediately in both directions, with no reload. It defaults to on in
   single player and on a server, and off on a multiplayer client.
-- **The panel:** F9 shows or hides it, and the key can be changed in its options. It shows
-  the top mods and functions, the profiler's own cost, the share of calls timed, and the
-  last hitch. 1000 ms/s is the whole main thread. Its position is kept in
-  `Zomboid/Lua/ModProfiler_ui.txt`.
+- **The panel:** F8 shows or hides it. If nothing happens, another mod may be using the key;
+  it can be changed in the options. The panel shows the top mods and functions, the
+  profiler's own cost, the share of calls timed, and the last hitch. 1000 ms/s is the whole
+  main thread. Its position is kept in `Zomboid/Lua/ModProfiler_ui.txt`.
 - **The log:** `[ModProf]` lines in `console.txt`. `pzmodprof.py` in
   [pzkit](https://github.com/TylerVigario/pzkit) reads them back and ranks the mods over a
   whole session.

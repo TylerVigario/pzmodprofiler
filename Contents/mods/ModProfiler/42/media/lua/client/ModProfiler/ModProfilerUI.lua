@@ -18,7 +18,9 @@ if isServer() then return end
 local MP = ModProfiler
 if MP == nil then return end
 
-local KEY_DEFAULT = Keyboard.KEY_F9
+-- Not F9: that is Viewpoint's screenshot key, and Viewpoint hides the keys it uses from other
+-- mods, so OnKeyPressed never comes for them. The game itself uses F1 to F6, F10 and F11.
+local KEY_DEFAULT = Keyboard.KEY_F8
 local O = {}
 local Opt = nil
 
