@@ -1,0 +1,65 @@
+name: CodeQL
+
+# Static analysis of the Python and of the workflows, with the extended security queries.
+#
+#   python    the checks in tests/, which CI and a contributor's git hooks run.
+#   actions   the workflows, which run holding this repository's token. The live case is
+#             commit-convention.yml, which reads a pull request's title, whatever its author
+#             typed, and must only ever hand it to a shell through env.
+#
+# The extended suite, not the default one: the default leaves out queries that find a
+# workflow's injections. Its findings gate the merge through main's ruleset (code_scanning,
+# security alerts at medium or above), which is why it runs on every pull request with no
+# paths filter: a required result from a workflow a filter skipped never arrives.
+#
+# What it does not see: the mod itself. CodeQL does not read Lua, so tests/check.py is what
+# holds that. Nor the shell scripts in .github.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Weekly, because the queries change and unchanged code is examined against rules that
+    # did not exist when it was written.
+    - cron: "17 7 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  # Only a pull request cancels an earlier run. On main, a cancelled run is a commit with no
+  # analysis, which reads as a missing one.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: Analyze ${{ matrix.language }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      # The upload of results needs it, and a job's block replaces the workflow's, so the
+      # read it still needs is named beside it.
+      security-events: write
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, python]
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Initialise CodeQL
+        uses: github/codeql-action/init@v4.39.7
+        with:
+          languages: ${{ matrix.language }}
+          # Both read the source as it is; neither needs a build.
+          build-mode: none
+          queries: security-extended
+      - name: Analyse
+        uses: github/codeql-action/analyze@v4.39.7
+        with:
+          category: /language:${{ matrix.language }}
