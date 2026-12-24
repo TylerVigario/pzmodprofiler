@@ -8,4 +8,4 @@ description=It cannot see Java, including the Java side of ZombieBuddy mods.
 description=
 description=Source, and where to report a problem: https://github.com/TylerVigario/pzmodprofiler. Free software, AGPL-3.0-or-later.
 tags=Build 42;Framework;Multiplayer
-visibility=private
+visibility=public
