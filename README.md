@@ -11,9 +11,10 @@ It replaces every event's `Add` and `Remove` with a wrapper. Each handler call i
 timed and counted against the mod that registered it, the handler's `file:firstline`,
 and the event. Time spent in nested handlers is subtracted, so every figure is self time.
 
-**Where it has run:** in single player, on Build 42.22, on two computers. The server and
-multiplayer client sides pass the tests, which use a stand-in for the game, and have not yet
-run in a real multiplayer game.
+**Where it has run:** it grew out of a server-only profiler that ran on a live co-op server.
+This version has run in single player, on Build 42.22, on two computers. Its server and
+multiplayer sides are new, and so far tested only outside the game, so reports from a server
+are welcome.
 
 ## Using it
 
