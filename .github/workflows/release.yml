@@ -57,6 +57,10 @@ name: Release
 # everything that reviews a change, so a tag alone is not evidence enough: anything that can
 # write the repository's contents could make one. Until it is finished, a pull request's
 # rehearsal fails, since a merge would leave the release's commit unable to land.
+#
+# The App may write main only because main's ruleset lists it as its one bypass actor, in mode
+# always, so each of its writes is recorded as a bypass; and only it may create a v tag.
+# .github/rulesets/README.md says how, and how each is proven.
 
 on:
   workflow_dispatch:

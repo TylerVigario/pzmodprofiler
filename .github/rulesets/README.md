@@ -1,19 +1,19 @@
 # Rulesets
 
-What protects `main`, as the payloads GitHub's rulesets API takes. A ruleset is state only
-GitHub holds: a clone shows none of it, and it is gone if the repository is made again or
-forked. So the payloads are committed, and each file is the source of truth; what GitHub holds
-is a copy of it.
+What protects `main` and the tags, as the payloads GitHub's rulesets API takes. A ruleset is
+state only GitHub holds: a clone shows none of it, and it is gone if the repository is made
+again or forked. So the payloads are committed, and each file is the source of truth; what
+GitHub holds is a copy of it.
 
 | File | Ruleset | Protects |
 |---|---|---|
 | `main-protection.json` | `main-protection` | how a change reaches `main`: a pull request, squashed, once its checks pass |
 | `main-history-protection.json` | `main-history-protection` | what nothing may do to `main`: delete it, rewrite it, or merge into it |
+| `tag-protection.json` | `tag-protection` | every tag, which nobody may move or delete |
+| `version-tag-protection.json` | `version-tag-protection` | the `v` tags, which only a release may create |
 
 A ruleset's name says what it protects, never what it holds, so a name stays true when the rules
 in it change.
-
-There is no tag yet. The rulesets for tags come with the first one.
 
 ## Apply one, and read it back
 
@@ -91,18 +91,61 @@ alert at error level, does not merge. Medium, because CodeQL rates a script inje
 workflow as medium, so a gate at high would merge one. A false positive is dismissed with a
 reason, never answered by lowering the threshold.
 
-**No bypass actor.** Nothing writes `main` but a merge, the maintainer included.
+**One bypass actor, the release's App, in mode `always`.** Nothing else writes `main` but a
+merge, the maintainer included. A release records its version in the branch, so the App is
+listed here, and never on `main-history-protection`; see [The release's
+App](#the-releases-app).
 
 ## main-history-protection.json
 
 **`deletion`, `non_fast_forward`, `required_linear_history`, and no bypass actor, ever.** An
 exemption reaches every rule of the ruleset that lists it, so these sit apart from
-`main-protection`: were anything ever exempted there, it must not reach them. Rulesets add up:
-every write to `main` answers to both.
+`main-protection`, whose exemption must not reach them. Rulesets add up: every write to `main`
+answers to both, a release's included.
 
 `required_linear_history` is not the same as turning merge commits off. The merge methods are
 settings, turned back on by one call that leaves no record; the rule holds the shape against
 them drifting back.
+
+## tag-protection.json
+
+**`deletion`, `non_fast_forward` and `update`, on `refs/tags/**/*`, and no bypass actor.** A
+version must never name two different sets of files. The first two rules read as complete tag
+protection and are not: moving a tag forward to a later commit is a fast-forward, which neither
+refuses. `update` refuses any move of a tag that exists and admits one that does not, so a tag
+is made once. `**/*` because `*` stops at a slash: `refs/tags/*` would leave a tag named with
+one free to move. No bypass actor, the release's included, since an exemption here would be
+from the one thing this ruleset is for.
+
+## version-tag-protection.json
+
+**`creation` alone, on `refs/tags/v*` and `refs/tags/v*/**/*`, with the release's App its one
+bypass actor, in mode `always`.** The newest version tag is what tells a release that the one
+before was left half-done, and finishing one moves `main` past every review. Were creation open,
+anything able to write the repository's contents could name a version, and since no tag can be
+deleted, every release after it would be refused. A ruleset of its own, so that the App's
+exemption reaches no other rule.
+
+Two patterns, because each misses what the other covers: `refs/tags/v*` stops at a slash and
+leaves `v9/x` to anyone, and `refs/tags/v*/**/*` leaves `v9.0.0`. A tag that does not start with
+`v` stays open to create, and nobody may change it.
+
+## The release's App
+
+A release (`.github/workflows/release.yml`) publishes, which creates the version's tag, and then
+moves `main` to a commit GitHub makes for its App. Both are writes the rulesets refuse to
+everyone else. The App is `pzmodprofiler-release`, App ID 6384093, owned by the maintainer and
+installed on this repository alone; it writes as `pzmodprofiler-release[bot]`. It adds one commit
+by fast-forward and creates tags without moving them, so it needs nothing that
+`main-history-protection` and `tag-protection` withhold, and neither lists it.
+
+Its mode is `always`, not `exempt`: in mode `exempt` its writes would pass without being
+recorded, and the exemption could never be shown.
+
+It is that one actor only while its key is out of reach. A ruleset exempts the App, not the
+release, so whatever holds the key can write `main` unreviewed. The key is a secret of the
+`release` environment, which only `release.yml` declares and only `main` may deploy to, so a
+workflow changed on another branch can name the environment and is still refused it.
 
 ## Proving it bites
 
@@ -110,6 +153,11 @@ A ruleset can match its file, read as active, and still let through what it was 
 stop. So each is proven by an attempt, and the attempt is recorded where the change is:
 
 - push a commit straight to `main`: refused;
+- push a scratch tag, then move it and delete it: both refused;
+- push a `v` tag as the maintainer: refused;
+- run a workflow from another branch that declares the `release` environment: refused;
+- the release's write to `main` is in GitHub's log as a bypass naming the App;
+- add a file to a published release: refused;
 - a pull request shows each required context, and does not merge until each passes;
 - GitHub's log of what each rule decided
   (`gh api repos/TylerVigario/pzmodprofiler/rulesets/rule-suites`) names the ruleset that
@@ -121,6 +169,19 @@ These have no ruleset to hold them, and some no API to write them; each is read 
 is set.
 
 - **The merge settings:** squash only, titled by the pull request's title, with no message.
+- **The release's App**, in the maintainer's Developer settings: Contents read and write,
+  Metadata read, nothing else; no webhook; installed on this repository alone. A release that
+  edits a workflow would also need the Workflows permission; this one does not.
+- **The `release` environment**, in Settings, Environments: deployable from `main` alone (a
+  branch policy naming `main`), with administrators not allowed to bypass it, and no required
+  reviewer or wait timer, since one person would be approving their own run. Its variable
+  `RELEASE_APP_CLIENT_ID` holds the App's client ID, and its secret `RELEASE_APP_PRIVATE_KEY` its
+  private key, set from the file GitHub downloaded and not pasted:
+  `gh secret set RELEASE_APP_PRIVATE_KEY --env release < <the key>.pem`. A key that lost its line
+  breaks is refused only when a release needs it, and a secret cannot be read back to check.
+- **Immutable releases** on, in Settings, General, Releases: a published release's tag and files
+  cannot change. Read back with
+  `gh api repos/TylerVigario/pzmodprofiler/immutable-releases`.
 - **The `workflow-lockfile` Actions policy**, in Settings, Actions, Policies: Require lockfile,
   all workflows, Active. Without it the lockfile binds only the workflows it records, and one
   added later runs whatever its tags point at; with it, a workflow the lockfile leaves out never
