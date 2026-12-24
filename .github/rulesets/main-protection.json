@@ -1,0 +1,80 @@
+{
+  "name": "main-protection",
+  "target": "branch",
+  "enforcement": "active",
+  "bypass_actors": [],
+  "conditions": {
+    "ref_name": {
+      "exclude": [],
+      "include": [
+        "~DEFAULT_BRANCH"
+      ]
+    }
+  },
+  "rules": [
+    {
+      "type": "pull_request",
+      "parameters": {
+        "allowed_merge_methods": [
+          "squash"
+        ],
+        "dismiss_stale_reviews_on_push": true,
+        "require_code_owner_review": false,
+        "require_extra_approval_for_unattributed_changes": true,
+        "require_last_push_approval": false,
+        "required_approving_review_count": 0,
+        "required_review_thread_resolution": false,
+        "required_reviewers": []
+      }
+    },
+    {
+      "type": "required_status_checks",
+      "parameters": {
+        "do_not_enforce_on_create": false,
+        "required_status_checks": [
+          {
+            "context": "Every Lua file compiles on Lua 5.1",
+            "integration_id": 15368
+          },
+          {
+            "context": "The core does what its tests say",
+            "integration_id": 15368
+          },
+          {
+            "context": "Every way the core is broken fails a test",
+            "integration_id": 15368
+          },
+          {
+            "context": "The Workshop item is laid out as the game asks",
+            "integration_id": 15368
+          },
+          {
+            "context": "The version and the licence agree wherever they are written",
+            "integration_id": 15368
+          },
+          {
+            "context": "Every workflow and each action it runs are in actions.lock",
+            "integration_id": 15368
+          },
+          {
+            "context": "Title is a Conventional Commit",
+            "integration_id": 15368
+          }
+        ],
+        "strict_required_status_checks_policy": true
+      }
+    },
+    {
+      "type": "code_scanning",
+      "parameters": {
+        "code_scanning_tools": [
+          {
+            "alerts_threshold": "errors",
+            "security_alerts_threshold": "medium_or_higher",
+            "tool": "CodeQL"
+          }
+        ]
+      }
+    }
+  ]
+}
