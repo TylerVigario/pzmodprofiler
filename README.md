@@ -36,7 +36,8 @@ update, delete that `ModProfiler` folder first.
 - **The panel:** F8 shows or hides it. If nothing happens, another mod may be using the key;
   it can be changed in the options. The panel shows the top mods and functions, the
   profiler's own cost, the share of calls timed, and the last hitch. 1000 ms/s is the whole
-  main thread. Its position is kept in `Zomboid/Lua/ModProfiler_ui.txt`.
+  main thread. Its position is kept in `Zomboid/mod_storage/modprofiler/ModProfiler_ui.txt`,
+  or before Build 42.23 in `Zomboid/Lua/ModProfiler_ui.txt`.
 - **The log:** `[ModProf]` lines in `console.txt`. `pzmodprof.py` in
   [pzkit](https://github.com/TylerVigario/pzkit) reads them back and ranks the mods over a
   whole session.

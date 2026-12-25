@@ -2,10 +2,10 @@
 
 Mod Profiler is Lua that runs inside Project Zomboid, on players' computers and on servers. It
 wraps every event handler of every mod, reads its settings from the game's `Zomboid/Lua`
-folder, and writes the position of its panel there. Report privately anything that would let
-someone else's input, such as another mod's name, a file, or a server a player joins, make it do
-more than that. So also anything that would let a published version differ from this
-repository.
+folder, and writes the position of its panel to `Zomboid/mod_storage/modprofiler`, or before
+Build 42.23 to `Zomboid/Lua`. Report privately anything that would let someone else's input,
+such as another mod's name, a file, or a server a player joins, make it do more than that. So
+also anything that would let a published version differ from this repository.
 
 ## Reporting a vulnerability
 
