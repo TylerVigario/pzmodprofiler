@@ -18,7 +18,12 @@ are welcome.
 
 ## Installing
 
-Each [release](https://github.com/TylerVigario/pzmodprofiler/releases) has one zip,
+Subscribe to [Mod Profiler on the Steam
+Workshop](https://steamcommunity.com/sharedfiles/filedetails/?id=3862610265), and enable it in
+the mod list. Its Workshop ID is 3862610265, and its mod ID `ModProfiler`.
+
+Without the Workshop, each
+[release](https://github.com/TylerVigario/pzmodprofiler/releases) has one zip,
 `ModProfiler-<version>.zip`. Unzip it into `Zomboid/Workshop/`, so that
 `Zomboid/Workshop/ModProfiler/Contents` is there, and enable Mod Profiler in the mod list. To
 update, delete that `ModProfiler` folder first.
