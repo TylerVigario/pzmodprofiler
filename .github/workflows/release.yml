@@ -329,7 +329,7 @@ jobs:
       FINISH_TAG: ${{ needs.plan.outputs.finish-tag }}
       SUM: ${{ needs.zip.outputs.sum }}
     steps:
-      - uses: actions/create-github-app-token@v3.4.0
+      - uses: actions/create-github-app-token@v3.5.0
         id: app
         with:
           client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
